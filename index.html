@@ -49,7 +49,7 @@
         #search-result { margin-top: 10px; font-weight: bold; color: var(--deep-blue); text-align: center; }
 
         /* --- 메인 화면 (스크롤 락 고정 공간) --- */
-        #main-content { flex: 1; display: flex; flex-direction: column; position: relative; background: #f8fbfc; height: 100vh; min-height: 0; }
+        #main-content { flex: 1; display: flex; flex-direction: column; position: relative; background: #f8fbfc; height: 100vh; min-height: 0; min-width: 0; width: 100%; }
         #chat-page { flex: 1; display: flex; flex-direction: column; height: 100%; min-height: 0; overflow: hidden; }
         
         /* [스크롤 버그 수정] 박스 크기를 화면 안에 가두고 스크롤바 강제 활성화 */
@@ -90,6 +90,39 @@
         .auth-box h1 { font-size: 3.5rem; color: var(--deep-blue); margin: 0 0 20px 0; font-weight: 900; }
         .auth-box input { width: 85%; padding: 14px; margin-bottom: 15px; border-radius: 10px; border: 1px solid #eee; font-size: 1.1rem; outline: none; text-align: center; }
         .btn-login { width: 85%; padding: 14px; background: var(--deep-blue); color: white; border: none; border-radius: 10px; font-size: 1.1rem; font-weight: bold; cursor: pointer; }
+
+        /* --- 모바일: 사이드바 드로어 · 열기 버튼 --- */
+        #side-toggle, #side-back, #side-close { display: none; }
+        /* --- 모바일(≤600px): 입력칸·보내기 버튼이 화면 밖으로 나가던 문제 수정 --- */
+        @media (max-width: 600px) {
+            #chat-display { padding: 16px 14px; gap: 14px; }
+            .bubble-container { padding: 12px 14px; font-size: 1rem; }
+            #input-area { padding: 10px 12px; gap: 8px; }
+            #msg-input { padding: 12px 16px; min-width: 0; }
+            #send-btn { padding: 0 18px; flex: none; min-height: 48px; white-space: nowrap; font-size: 0.95rem; }
+            /* 사이드바(상황 선택·사전)를 화면 위로 띄우는 서랍으로 */
+            #sidebar { position: fixed; top: 0; left: 0; bottom: 0; width: min(86vw, 340px); z-index: 902;
+                       display: flex !important; transform: translateX(-103%); transition: transform .22s ease;
+                       border-right: none; box-shadow: 0 0 40px rgba(0,0,0,.25); }
+            #sidebar.open { transform: none; }
+            #side-close { display: flex; align-items: center; justify-content: center; position: absolute; top: 14px; right: 14px;
+                          width: 34px; height: 34px; border-radius: 50%; border: 1px solid #e1ecf0; background: #f5f8fa;
+                          color: #2b6cb0; font-size: 1rem; font-family: inherit; cursor: pointer; }
+            #side-toggle { display: inline-flex; align-items: center; gap: 6px; position: fixed; top: 10px; left: 10px;
+                           z-index: 901; padding: 9px 13px; border-radius: 20px; border: 1px solid #d7e9f0;
+                           background: rgba(255,255,255,.95); color: #2b6cb0; font-weight: 700; font-size: .85rem;
+                           font-family: inherit; box-shadow: 0 2px 8px rgba(0,0,0,.08); cursor: pointer; }
+            #sidebar.open ~ #side-toggle { opacity: 0; pointer-events: none; }
+            #side-back { display: block; position: fixed; inset: 0; background: rgba(10,30,40,.35); z-index: 901;
+                         opacity: 0; pointer-events: none; transition: opacity .2s; }
+            body.side-open #side-back { opacity: 1; pointer-events: auto; }
+            #chat-display { padding-top: 58px; }
+            #auth-overlay { padding: 16px; }
+            .auth-box { width: 100%; max-width: 340px; padding: 28px 22px; box-sizing: border-box; }
+            .auth-box h1 { font-size: 2.8rem; }
+            .auth-box input { width: 100%; box-sizing: border-box; }
+            .btn-login { width: 100%; box-sizing: border-box; }
+        }
     </style>
 </head>
 <body>
@@ -104,6 +137,7 @@
 
     <div id="sidebar">
         <div class="side-header">LOG</div>
+        <button id="side-close" onclick="closeSidebar()" aria-label="사이드바 닫기">✕</button>
         
         <div class="notice-box">
             <b>[시스템 업데이트]</b><br>
@@ -129,6 +163,9 @@
         </div>
     </div>
 
+    <div id="side-back" onclick="closeSidebar()"></div>
+    <button id="side-toggle" onclick="toggleSidebar()" aria-label="상황 선택과 사전 열기">☰ 상황 · 사전</button>
+
     <div id="main-content">
         <div id="chat-page">
             <div id="chat-display"></div>
@@ -140,6 +177,16 @@
     </div>
 
 <script>
+    function toggleSidebar(){
+        const sb = document.getElementById('sidebar');
+        const open = !sb.classList.contains('open');
+        sb.classList.toggle('open', open);
+        document.body.classList.toggle('side-open', open);
+    }
+    function closeSidebar(){
+        document.getElementById('sidebar').classList.remove('open');
+        document.body.classList.remove('side-open');
+    }
     const wordDict = {
         "여권": "Passport", "공항": "Airport", "비행기": "Airplane", "수하물": "Baggage", "입국": "Arrival", "여정": "Itinerary",
         "체크인": "Check-in", "수건": "Towel", "조식": "Breakfast", "예약": "Reservation", "에어컨": "Air-con",
