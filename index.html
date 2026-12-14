@@ -77,9 +77,20 @@
         .grammar-feedback-box { background: #fff9db; border: 1px solid #fab005; border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; font-size: 0.85rem; color: #664d03; line-height: 1.4; }
 
         .translate-btn { display: inline-block; margin-top: 8px; font-size: 0.8rem; color: var(--deep-blue); background: #eefaff; border: 1px solid #bceaff; padding: 5px 12px; border-radius: 8px; cursor: pointer; font-weight: bold; outline: none; }
+        .tts-btn { display: inline-block; margin-top: 8px; margin-left: 6px; font-size: 0.8rem; color: #0f766e; background: #ecfdf5; border: 1px solid #a7f3d0; padding: 5px 11px; border-radius: 8px; cursor: pointer; font-weight: bold; outline: none; }
+        .tts-btn:hover { background: #d1fae5; }
         .translation-text { font-size: 0.9rem; color: #555; margin-top: 8px; padding: 10px; background: #f9fbfb; border-radius: 8px; display: none; border-left: 4px solid var(--main-blue); }
 
-        #input-area { padding: 20px 30px; background: white; border-top: 1px solid #ebf1f3; display: flex; gap: 12px; }
+        #quick-replies { padding: 8px 30px 0; background: white; display: flex; flex-wrap: wrap; gap: 6px; border-top: 1px solid #ebf1f3; }
+        .qr-chip { font-size: 0.82rem; padding: 6px 12px; border-radius: 999px; border: 1px solid #cfe9f7; background: #f3fbff; color: var(--deep-blue); font-weight: 600; cursor: pointer; font-family: inherit; transition: 0.15s; }
+        .qr-chip:hover { background: #dff4ff; }
+        .done-card { background: linear-gradient(135deg, #f0fbff, #ecfdf5); border: 1px solid #bceaff; border-radius: 16px; padding: 16px 18px; align-self: center; text-align: center; max-width: 88%; box-shadow: 0 2px 8px rgba(0,0,0,0.03); }
+        .done-card strong { color: var(--deep-blue); font-size: 1rem; display: block; margin-bottom: 6px; }
+        .done-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 10px; }
+        .done-btn { padding: 8px 14px; border-radius: 10px; border: none; background: var(--deep-blue); color: white; font-weight: bold; font-size: 0.85rem; cursor: pointer; font-family: inherit; }
+        .done-btn.sub { background: white; color: var(--deep-blue); border: 1px solid #bceaff; }
+
+        #input-area { padding: 12px 30px 20px; background: white; display: flex; gap: 12px; }
         #msg-input { flex: 1; padding: 15px 25px; border: 2px solid #e1e8eb; border-radius: 30px; font-size: 1rem; outline: none; }
         #send-btn { background: var(--deep-blue); color: white; border: none; padding: 0 35px; border-radius: 30px; font-size: 1rem; font-weight: bold; cursor: pointer; }
 
@@ -97,7 +108,8 @@
         @media (max-width: 600px) {
             #chat-display { padding: 16px 14px; gap: 14px; }
             .bubble-container { padding: 12px 14px; font-size: 1rem; }
-            #input-area { padding: 10px 12px; gap: 8px; }
+            #quick-replies { padding: 8px 12px 0; }
+            #input-area { padding: 8px 12px 12px; gap: 8px; }
             #msg-input { padding: 12px 16px; min-width: 0; }
             #send-btn { padding: 0 18px; flex: none; min-height: 48px; white-space: nowrap; font-size: 0.95rem; }
             /* 사이드바(상황 선택·사전)를 화면 위로 띄우는 서랍으로 */
@@ -169,6 +181,7 @@
     <div id="main-content">
         <div id="chat-page">
             <div id="chat-display"></div>
+            <div id="quick-replies"></div>
             <div id="input-area">
                 <input type="text" id="msg-input" placeholder="영어로 대답을 입력해 보세요...">
                 <button id="send-btn" onclick="app.send()">보내기</button>
@@ -272,8 +285,44 @@
                              : "<span style='color:#2b8a3e;'>✅ <b>완벽한 문장이야!</b> 👍</span>";
     }
 
+    function esc(s) {
+        return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+
+    const quickHints = {
+        airport: [
+            ["Here is my passport.", "Here you go!"],
+            ["I'm here for vacation.", "Just sightseeing!"],
+            ["I will stay for 5 days.", "About one week."]
+        ],
+        hotel: [
+            ["Yes, I'd like to check in.", "Hello, I have a reservation."],
+            ["My name is Yoonjin.", "Here is my booking."],
+            ["Yes, that's right.", "Correct!"]
+        ],
+        restaurant: [
+            ["Yes, I'm ready to order.", "One moment, please."],
+            ["Yes, I'll try that!", "What do you recommend?"],
+            ["Medium, please.", "Well-done, please."]
+        ],
+        shopping: [
+            ["I'm just looking around.", "Do you have a smaller size?"],
+            ["Yes, I like it!", "How much is it?"],
+            ["Medium size, please.", "Large, please."]
+        ],
+        sightseeing: [
+            ["Yes, I'm ready!", "Let's go!"],
+            ["Wow, I see it!", "Where is it?"],
+            ["Yes, let's swim!", "Can you take a photo?"]
+        ]
+    };
+
+    const scenarioOrder = ["airport", "hotel", "restaurant", "shopping", "sightseeing"];
+    const scenarioNames = { airport: "공항", hotel: "호텔", restaurant: "식당", shopping: "쇼핑", sightseeing: "관광" };
+
     const app = {
         userName: "",
+        finished: false,
 
         init() {
             document.getElementById('msg-input').onkeypress = (e) => { if(e.key === 'Enter') this.send(); };
@@ -290,49 +339,112 @@
         changeScenario(type, btn) {
             scenarioBrain.current = type;
             scenarioBrain.step = 0;
+            this.finished = false;
             document.querySelectorAll('.category-btn').forEach(b => b.classList.remove('active'));
-            btn.classList.add('active');
+            if (btn) btn.classList.add('active');
             document.getElementById('chat-display').innerHTML = "";
+            closeSidebar();
             this.startScenario();
+        },
+
+        renderQuickReplies() {
+            const box = document.getElementById('quick-replies');
+            if (this.finished) { box.innerHTML = ""; return; }
+            const list = quickHints[scenarioBrain.current] || [];
+            const chips = list[scenarioBrain.step % list.length] || ["Yes, please.", "Thank you!"];
+            box.innerHTML = chips.map(c => `<button type="button" class="qr-chip" onclick="app.useHint(this)">${esc(c)}</button>`).join('');
+        },
+
+        useHint(btn) {
+            const inp = document.getElementById('msg-input');
+            inp.value = btn.innerText;
+            inp.focus();
+        },
+
+        speak(btn) {
+            const text = btn.getAttribute('data-en') || '';
+            if (!('speechSynthesis' in window) || !text) return;
+            try {
+                window.speechSynthesis.cancel();
+                const u = new SpeechSynthesisUtterance(text);
+                u.lang = 'en-US';
+                u.rate = 0.95;
+                window.speechSynthesis.speak(u);
+            } catch (e) {}
         },
 
         startScenario() {
             const flow = scenarioBrain[scenarioBrain.current].flow;
             const msg = flow[scenarioBrain.step];
             this.addMsg('ai', msg.en, msg.ko);
+            this.renderQuickReplies();
         },
 
         addMsg(type, en, ko = "", grammar = "") {
             const disp = document.getElementById('chat-display');
             const group = document.createElement('div');
             group.className = `msg-group ${type}`;
+            const safeEn = esc(en);
+            const safeKo = esc(ko);
             
             group.innerHTML = `
                 <div class="bubble-container">
                     ${type === 'ai' && grammar ? `<div class="grammar-feedback-box">${grammar}</div>` : ''}
-                    <div>${en}</div>
+                    <div>${safeEn}</div>
                     ${type === 'ai' ? `
-                        <button class="translate-btn" onclick="app.toggleTrans(this)">해석 보기</button>
-                        <div class="translation-text">${ko}</div>
+                        <button type="button" class="translate-btn" onclick="app.toggleTrans(this)">해석 보기</button>
+                        <button type="button" class="tts-btn" data-en="${safeEn}" onclick="app.speak(this)">🔊 듣기</button>
+                        <div class="translation-text">${safeKo}</div>
                     ` : ''}
                 </div>
             `;
             disp.appendChild(group);
 
-            // [스크롤 락 애니메이션 시스템 가동]
             disp.scrollTo({
                 top: disp.scrollHeight,
                 behavior: 'smooth'
             });
         },
 
+        showDoneCard() {
+            this.finished = true;
+            this.renderQuickReplies();
+            const disp = document.getElementById('chat-display');
+            const cur = scenarioBrain.current;
+            const nextIdx = (scenarioOrder.indexOf(cur) + 1) % scenarioOrder.length;
+            const nextType = scenarioOrder[nextIdx];
+            const card = document.createElement('div');
+            card.className = 'done-card';
+            card.innerHTML = `
+                <strong>🎉 [${esc(scenarioNames[cur] || cur)}] 상황 연습 완료!</strong>
+                <div style="font-size:0.86rem;color:#555;">모든 대화를 끝까지 마쳤어요.</div>
+                <div class="done-actions">
+                    <button type="button" class="done-btn sub" onclick="app.restartCurrent()">다시 연습</button>
+                    <button type="button" class="done-btn" onclick="app.goNextScenario('${nextType}')">다음: ${esc(scenarioNames[nextType])} →</button>
+                </div>
+            `;
+            disp.appendChild(card);
+            disp.scrollTo({ top: disp.scrollHeight, behavior: 'smooth' });
+        },
+
+        restartCurrent() {
+            const btns = document.querySelectorAll('.category-btn');
+            const idx = scenarioOrder.indexOf(scenarioBrain.current);
+            this.changeScenario(scenarioBrain.current, btns[idx]);
+        },
+
+        goNextScenario(nextType) {
+            const btns = document.querySelectorAll('.category-btn');
+            const idx = scenarioOrder.indexOf(nextType);
+            this.changeScenario(nextType, btns[idx]);
+        },
+
         toggleTrans(btn) {
-            const box = btn.nextElementSibling;
+            const box = btn.nextElementSibling.nextElementSibling;
             const isHidden = box.style.display === 'none' || box.style.display === '';
             box.style.display = isHidden ? 'block' : 'none';
             btn.innerText = isHidden ? '해석 숨기기' : '해석 보기';
             
-            // 해석 보기가 켜지면서 늘어나도 아래로 자동 스크롤 추적
             const disp = document.getElementById('chat-display');
             setTimeout(() => { disp.scrollTop = disp.scrollHeight; }, 50);
         },
@@ -351,10 +463,15 @@
                 const brain = scenarioBrain[scenarioBrain.current];
                 if(scenarioBrain.step < brain.flow.length - 1) {
                     scenarioBrain.step++;
+                    const next = brain.flow[scenarioBrain.step];
+                    this.addMsg('ai', next.en, next.ko, grammar);
+                    this.renderQuickReplies();
+                    if (scenarioBrain.step === brain.flow.length - 1) {
+                        this.showDoneCard();
+                    }
+                } else {
+                    this.addMsg('ai', "Great job! You already finished this scenario.", "잘했어요! 이 상황은 이미 완료했어요.", grammar);
                 }
-                
-                const next = brain.flow[scenarioBrain.step];
-                this.addMsg('ai', next.en, next.ko, grammar);
             }, 600);
         },
 
